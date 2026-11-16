@@ -31,6 +31,10 @@ resource "uptimecheck_alert_channel" "inbox" {
   is_default    = false
   delay_minutes = 15
   config        = { to = "oncall@example.com" }
+
+  # While nobody has acknowledged the outage, alert again every 10 minutes, at most 3 times.
+  repeat_minutes = 10
+  repeat_limit   = 3
 }
 ```
 
@@ -48,6 +52,8 @@ resource "uptimecheck_alert_channel" "inbox" {
 - `delay_minutes` (Number) Escalation: how long an outage lasts before this channel is alerted (0, 5, 10, 15, 30 or 60).
 - `enabled` (Boolean) false pauses the channel and drops the alerts waiting for it.
 - `is_default` (Boolean) Attached to monitors created without channel_ids.
+- `repeat_limit` (Number) At most this many repeats per outage (1 to 10).
+- `repeat_minutes` (Number) Repeat until acknowledged: while an outage lasts and nobody has acknowledged the incident, send its alert again every this many minutes (0, 5, 10, 15, 30 or 60; 0 = never). Not for pagerduty. On SMS and phone channels every repeat uses credits.
 
 ### Read-Only
 

@@ -16,4 +16,8 @@ resource "uptimecheck_alert_channel" "inbox" {
   is_default    = false
   delay_minutes = 15
   config        = { to = "oncall@example.com" }
+
+  # While nobody has acknowledged the outage, alert again every 10 minutes, at most 3 times.
+  repeat_minutes = 10
+  repeat_limit   = 3
 }

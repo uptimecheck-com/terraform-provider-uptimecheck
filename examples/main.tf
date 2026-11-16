@@ -33,6 +33,10 @@ resource "uptimecheck_alert_channel" "inbox" {
   is_default    = false
   delay_minutes = 15
   config        = { to = "oncall@acme.example, cto@acme.example" }
+
+  # While nobody has acknowledged the outage, alert again every 10 minutes, at most 3 times.
+  repeat_minutes = 10
+  repeat_limit   = 3
 }
 
 # Channels set up in the app (SMS, Telegram, push, Add to Slack) are read, not managed.

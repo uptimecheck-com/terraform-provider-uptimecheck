@@ -152,6 +152,8 @@ type AlertChannel struct {
 	IsDefault     bool    `json:"isDefault"`
 	Enabled       bool    `json:"enabled"`
 	DelayMinutes  int64   `json:"delayMinutes"`
+	RepeatMinutes int64   `json:"repeatMinutes"`
+	RepeatLimit   int64   `json:"repeatLimit"`
 	WebhookSecret *string `json:"webhookSecret"`
 }
 
@@ -164,6 +166,9 @@ type AlertChannelInput struct {
 	IsDefault    *bool             `json:"isDefault,omitempty"`
 	Enabled      *bool             `json:"enabled,omitempty"`
 	DelayMinutes *int64            `json:"delayMinutes,omitempty"`
+	// Pointers, so 0 ("never repeat") is sent and not dropped as empty.
+	RepeatMinutes *int64 `json:"repeatMinutes,omitempty"`
+	RepeatLimit   *int64 `json:"repeatLimit,omitempty"`
 }
 
 type ProjectInput struct {

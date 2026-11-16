@@ -67,8 +67,8 @@ func (f *fakeAPI) serveThings(w http.ResponseWriter, r *http.Request, parts []st
 		var t map[string]any
 		if channel {
 			id := fmt.Sprintf("ach_%d", f.next)
-			t = map[string]any{"id": id, "type": body["type"], "name": body["name"], "hint": "…hint", "isDefault": true, "enabled": true, "verified": true, "delayMinutes": 0.0}
-			for _, k := range []string{"isDefault", "delayMinutes"} {
+			t = map[string]any{"id": id, "type": body["type"], "name": body["name"], "hint": "…hint", "isDefault": true, "enabled": true, "verified": true, "delayMinutes": 0.0, "repeatMinutes": 0.0, "repeatLimit": 3.0}
+			for _, k := range []string{"isDefault", "delayMinutes", "repeatMinutes", "repeatLimit"} {
 				if v, ok := body[k]; ok {
 					t[k] = v
 				}
@@ -408,6 +408,9 @@ resource "uptimecheck_alert_channel" "hook" {
   name       = "Deploy bot"
   is_default = false
   enabled    = false
+
+  repeat_minutes = 10
+  repeat_limit   = 5
   config     = { url = "https://hooks.example.com/uptime" }
 }
 
@@ -478,6 +481,11 @@ func TestAccProjectAndAlertChannels(t *testing.T) {
 				Check: tfresource.ComposeAggregateTestCheckFunc(
 					tfresource.TestCheckResourceAttr("uptimecheck_project.acme", "name", "Acme Corp"),
 					tfresource.TestCheckResourceAttr("uptimecheck_alert_channel.ops", "delay_minutes", "5"),
+					// Repeats: off with the API's default limit unless set, and sent as written.
+					tfresource.TestCheckResourceAttr("uptimecheck_alert_channel.ops", "repeat_minutes", "0"),
+					tfresource.TestCheckResourceAttr("uptimecheck_alert_channel.ops", "repeat_limit", "3"),
+					tfresource.TestCheckResourceAttr("uptimecheck_alert_channel.hook", "repeat_minutes", "10"),
+					tfresource.TestCheckResourceAttr("uptimecheck_alert_channel.hook", "repeat_limit", "5"),
 					tfresource.TestCheckResourceAttr("uptimecheck_alert_channel.hook", "webhook_secret", "whsec_shown_once"),
 					func(*terraform.State) error {
 						if got := secretOf("#ops")["webhookUrl"]; got != "untouched" {

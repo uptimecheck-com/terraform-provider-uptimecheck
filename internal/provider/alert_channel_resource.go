@@ -35,6 +35,8 @@ type alertChannelResourceModel struct {
 	IsDefault     types.Bool   `tfsdk:"is_default"`
 	Enabled       types.Bool   `tfsdk:"enabled"`
 	DelayMinutes  types.Int64  `tfsdk:"delay_minutes"`
+	RepeatMinutes types.Int64  `tfsdk:"repeat_minutes"`
+	RepeatLimit   types.Int64  `tfsdk:"repeat_limit"`
 	Hint          types.String `tfsdk:"hint"`
 	WebhookSecret types.String `tfsdk:"webhook_secret"`
 }
@@ -65,10 +67,12 @@ func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 				Required:    true,
 				Sensitive:   true,
 			},
-			"is_default":    schema.BoolAttribute{Description: "Attached to monitors created without channel_ids.", Optional: true, Computed: true, Default: booldefault.StaticBool(true)},
-			"enabled":       schema.BoolAttribute{Description: "false pauses the channel and drops the alerts waiting for it.", Optional: true, Computed: true, Default: booldefault.StaticBool(true)},
-			"delay_minutes": schema.Int64Attribute{Description: "Escalation: how long an outage lasts before this channel is alerted (0, 5, 10, 15, 30 or 60).", Optional: true, Computed: true, Default: int64default.StaticInt64(0), Validators: []validator.Int64{int64validator.OneOf(0, 5, 10, 15, 30, 60)}},
-			"hint":          schema.StringAttribute{Description: "A short, non-secret trace of the address, as the app shows it.", Computed: true},
+			"is_default":     schema.BoolAttribute{Description: "Attached to monitors created without channel_ids.", Optional: true, Computed: true, Default: booldefault.StaticBool(true)},
+			"enabled":        schema.BoolAttribute{Description: "false pauses the channel and drops the alerts waiting for it.", Optional: true, Computed: true, Default: booldefault.StaticBool(true)},
+			"delay_minutes":  schema.Int64Attribute{Description: "Escalation: how long an outage lasts before this channel is alerted (0, 5, 10, 15, 30 or 60).", Optional: true, Computed: true, Default: int64default.StaticInt64(0), Validators: []validator.Int64{int64validator.OneOf(0, 5, 10, 15, 30, 60)}},
+			"repeat_minutes": schema.Int64Attribute{Description: "Repeat until acknowledged: while an outage lasts and nobody has acknowledged the incident, send its alert again every this many minutes (0, 5, 10, 15, 30 or 60; 0 = never). Not for pagerduty. On SMS and phone channels every repeat uses credits.", Optional: true, Computed: true, Default: int64default.StaticInt64(0), Validators: []validator.Int64{int64validator.OneOf(0, 5, 10, 15, 30, 60)}},
+			"repeat_limit":   schema.Int64Attribute{Description: "At most this many repeats per outage (1 to 10).", Optional: true, Computed: true, Default: int64default.StaticInt64(3), Validators: []validator.Int64{int64validator.Between(1, 10)}},
+			"hint":           schema.StringAttribute{Description: "A short, non-secret trace of the address, as the app shows it.", Computed: true},
 			"webhook_secret": schema.StringAttribute{
 				Description:   "webhook only: the secret that signs each delivery. The API returns it once, at creation, so it is empty for an imported channel.",
 				Computed:      true,
@@ -104,6 +108,8 @@ func (m *alertChannelResourceModel) set(c client.AlertChannel) {
 	m.IsDefault = types.BoolValue(c.IsDefault)
 	m.Enabled = types.BoolValue(c.Enabled)
 	m.DelayMinutes = types.Int64Value(c.DelayMinutes)
+	m.RepeatMinutes = types.Int64Value(c.RepeatMinutes)
+	m.RepeatLimit = types.Int64Value(c.RepeatLimit)
 	m.Hint = types.StringValue(c.Hint)
 }
 
@@ -119,8 +125,9 @@ func (r *alertChannelResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 	name, isDefault, delay := plan.Name.ValueString(), plan.IsDefault.ValueBool(), plan.DelayMinutes.ValueInt64()
+	repeat, limit := plan.RepeatMinutes.ValueInt64(), plan.RepeatLimit.ValueInt64()
 	var c client.AlertChannel
-	if err := r.client.Do(ctx, "POST", "/alert-channels", client.AlertChannelInput{Type: plan.Type.ValueString(), Name: &name, Config: config, IsDefault: &isDefault, DelayMinutes: &delay}, &c); err != nil {
+	if err := r.client.Do(ctx, "POST", "/alert-channels", client.AlertChannelInput{Type: plan.Type.ValueString(), Name: &name, Config: config, IsDefault: &isDefault, DelayMinutes: &delay, RepeatMinutes: &repeat, RepeatLimit: &limit}, &c); err != nil {
 		resp.Diagnostics.AddError("Couldn't create the alert channel", err.Error())
 		return
 	}
@@ -168,7 +175,8 @@ func (r *alertChannelResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 	name, isDefault, enabled, delay := plan.Name.ValueString(), plan.IsDefault.ValueBool(), plan.Enabled.ValueBool(), plan.DelayMinutes.ValueInt64()
-	in := client.AlertChannelInput{Name: &name, IsDefault: &isDefault, Enabled: &enabled, DelayMinutes: &delay}
+	repeat, limit := plan.RepeatMinutes.ValueInt64(), plan.RepeatLimit.ValueInt64()
+	in := client.AlertChannelInput{Name: &name, IsDefault: &isDefault, Enabled: &enabled, DelayMinutes: &delay, RepeatMinutes: &repeat, RepeatLimit: &limit}
 	// The addresses are sent only when they changed here, so an unrelated edit never rewrites them.
 	if !plan.Config.Equal(state.Config) {
 		config, err := channelConfig(ctx, plan.Config)
