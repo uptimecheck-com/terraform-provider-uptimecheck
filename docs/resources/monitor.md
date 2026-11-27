@@ -3,12 +3,12 @@
 page_title: "uptimecheck_monitor Resource - uptimecheck"
 subcategory: ""
 description: |-
-  A monitor: a website or API, port, ping, DNS records, domain expiry, cron job, server, third-party service, site health scan or multi-step flow.
+  A monitor: a website or API, port, mail server, UDP service, ping, DNS records, domain expiry, cron job, server, third-party service, site health scan or multi-step flow.
 ---
 
 # uptimecheck_monitor (Resource)
 
-A monitor: a website or API, port, ping, DNS records, domain expiry, cron job, server, third-party service, site health scan or multi-step flow.
+A monitor: a website or API, port, mail server, UDP service, ping, DNS records, domain expiry, cron job, server, third-party service, site health scan or multi-step flow.
 
 ## Example Usage
 
@@ -49,7 +49,7 @@ output "backup_ping_url" {
 ### Required
 
 - `name` (String) Shown in the app and in alerts.
-- `type` (String) One of [http tcp ping dns domain heartbeat server vendor crawl flow]. Changing it replaces the monitor.
+- `type` (String) One of [http tcp mail udp ping dns domain heartbeat server vendor crawl flow]. Changing it replaces the monitor.
 
 ### Optional
 
@@ -57,10 +57,10 @@ output "backup_ping_url" {
 - `config` (String) Type-specific settings as JSON, e.g. jsonencode({ expectedStatus = "200-299", keyword = { value = "Add to cart", mode = "contains" } }). Only the keys you write are managed; the rest keep the app's defaults. See the API docs for every key.
 - `interval_seconds` (Number) How often to check (60–3600, or 30 on a plan that allows it; default 300), or how often a cron job runs. Follows from the type for domain, server, vendor and crawl, and from config.schedule for cron schedules.
 - `paused` (Boolean) Paused monitors aren't checked and don't alert.
-- `port` (Number) tcp only.
+- `port` (Number) tcp, mail and udp only.
 - `project_id` (String) The project (client) it belongs to.
 - `regions` (Set of String) Check locations (e.g. eu-north); empty = all online.
-- `target` (String) URL (http, crawl, and the start page of a flow), host (tcp, ping, dns), domain (domain), or a catalog id or status page address (vendor). Not used for heartbeat and server.
+- `target` (String) URL (http, crawl, and the start page of a flow), host (tcp, mail, udp, ping, dns), domain (domain), or a catalog id or status page address (vendor). Not used for heartbeat and server.
 
 ### Read-Only
 

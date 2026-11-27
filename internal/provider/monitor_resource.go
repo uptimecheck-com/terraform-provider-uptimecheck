@@ -45,10 +45,10 @@ type monitorModel struct {
 	HeartbeatURL    types.String         `tfsdk:"heartbeat_url"`
 }
 
-var monitorTypes = []string{"http", "tcp", "ping", "dns", "domain", "heartbeat", "server", "vendor", "crawl", "flow"}
+var monitorTypes = []string{"http", "tcp", "mail", "udp", "ping", "dns", "domain", "heartbeat", "server", "vendor", "crawl", "flow"}
 
 // Types our locations check on an interval (the API requires one; the provider defaults to 300 s).
-var checked = map[string]bool{"http": true, "tcp": true, "ping": true, "dns": true}
+var checked = map[string]bool{"http": true, "tcp": true, "mail": true, "udp": true, "ping": true, "dns": true}
 
 func (r *monitorResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_monitor"
@@ -56,7 +56,7 @@ func (r *monitorResource) Metadata(_ context.Context, req resource.MetadataReque
 
 func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "A monitor: a website or API, port, ping, DNS records, domain expiry, cron job, server, third-party service, site health scan or multi-step flow.",
+		Description: "A monitor: a website or API, port, mail server, UDP service, ping, DNS records, domain expiry, cron job, server, third-party service, site health scan or multi-step flow.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Description: "The monitor's id (mon_…).", Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"type": schema.StringAttribute{
@@ -67,10 +67,10 @@ func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"name": schema.StringAttribute{Description: "Shown in the app and in alerts.", Required: true},
 			"target": schema.StringAttribute{
-				Description: "URL (http, crawl, and the start page of a flow), host (tcp, ping, dns), domain (domain), or a catalog id or status page address (vendor). Not used for heartbeat and server.",
+				Description: "URL (http, crawl, and the start page of a flow), host (tcp, mail, udp, ping, dns), domain (domain), or a catalog id or status page address (vendor). Not used for heartbeat and server.",
 				Optional:    true,
 			},
-			"port":             schema.Int64Attribute{Description: "tcp only.", Optional: true},
+			"port":             schema.Int64Attribute{Description: "tcp, mail and udp only.", Optional: true},
 			"interval_seconds": schema.Int64Attribute{Description: "How often to check (60–3600, or 30 on a plan that allows it; default 300), or how often a cron job runs. Follows from the type for domain, server, vendor and crawl, and from config.schedule for cron schedules.", Optional: true, Computed: true, PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()}},
 			"regions": schema.SetAttribute{
 				Description:   "Check locations (e.g. eu-north); empty = all online.",
