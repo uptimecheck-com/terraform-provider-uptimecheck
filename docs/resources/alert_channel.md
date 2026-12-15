@@ -43,9 +43,9 @@ resource "uptimecheck_alert_channel" "inbox" {
 
 ### Required
 
-- `config` (Map of String, Sensitive) Where alerts go, by type. email: to (up to 10 addresses, separated by commas). slack, teams, discord, google_chat, mattermost: webhookUrl. pagerduty: routingKey. ntfy: topicUrl, and token for a protected topic. pushover: userKey and appToken. webhook: url. The API never returns these, so a change made in the app isn't seen as drift.
+- `config` (Map of String, Sensitive) Where alerts go, by type. email: to (up to 10 addresses, separated by commas). slack, teams, discord, google_chat, mattermost: webhookUrl. pagerduty: routingKey. incident_io: url and token of an HTTP alert source. ntfy: topicUrl, and token for a protected topic. pushover: userKey and appToken. webhook: url. The API never returns these, so a change made in the app isn't seen as drift.
 - `name` (String) Shown in the app, at most 60 characters.
-- `type` (String) One of [email slack teams discord google_chat mattermost pagerduty ntfy pushover webhook]. Changing it replaces the channel.
+- `type` (String) One of [email slack teams discord google_chat mattermost pagerduty incident_io ntfy pushover webhook]. Changing it replaces the channel.
 
 ### Optional
 
@@ -53,7 +53,7 @@ resource "uptimecheck_alert_channel" "inbox" {
 - `enabled` (Boolean) false pauses the channel and drops the alerts waiting for it.
 - `is_default` (Boolean) Attached to monitors created without channel_ids.
 - `repeat_limit` (Number) At most this many repeats per outage (1 to 10).
-- `repeat_minutes` (Number) Repeat until acknowledged: while an outage lasts and nobody has acknowledged the incident, send its alert again every this many minutes (0, 5, 10, 15, 30 or 60; 0 = never). Not for pagerduty. On SMS and phone channels every repeat uses credits.
+- `repeat_minutes` (Number) Repeat until acknowledged: while an outage lasts and nobody has acknowledged the incident, send its alert again every this many minutes (0, 5, 10, 15, 30 or 60; 0 = never). Not for pagerduty or incident_io. On SMS and phone channels every repeat uses credits.
 
 ### Read-Only
 

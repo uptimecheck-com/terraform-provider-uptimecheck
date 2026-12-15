@@ -69,7 +69,7 @@ func NewAlertChannelsDataSource() datasource.DataSource {
 		attrs: map[string]schema.Attribute{
 			"id":         schema.StringAttribute{Computed: true, Description: "The channel's id (ch_…), for a monitor's channel_ids."},
 			"name":       schema.StringAttribute{Computed: true, Description: "Shown in the app."},
-			"type":       schema.StringAttribute{Computed: true, Description: "email, push, slack, teams, discord, google_chat, mattermost, telegram, pagerduty, ntfy, pushover, webhook, sms or voice."},
+			"type":       schema.StringAttribute{Computed: true, Description: "email, push, slack, teams, discord, google_chat, mattermost, telegram, pagerduty, incident_io, ntfy, pushover, webhook, sms or voice."},
 			"is_default": schema.BoolAttribute{Computed: true, Description: "New monitors in the app get it automatically."},
 			"enabled":    schema.BoolAttribute{Computed: true, Description: "false when the channel is paused."},
 		},

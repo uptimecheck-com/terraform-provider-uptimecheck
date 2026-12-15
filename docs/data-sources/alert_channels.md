@@ -37,4 +37,4 @@ Read-Only:
 - `id` (String) The channel's id (ch_…), for a monitor's channel_ids.
 - `is_default` (Boolean) New monitors in the app get it automatically.
 - `name` (String) Shown in the app.
-- `type` (String) email, push, slack, teams, discord, google_chat, mattermost, telegram, pagerduty, ntfy, pushover, webhook, sms or voice.
+- `type` (String) email, push, slack, teams, discord, google_chat, mattermost, telegram, pagerduty, incident_io, ntfy, pushover, webhook, sms or voice.

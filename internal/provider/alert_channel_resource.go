@@ -43,7 +43,7 @@ type alertChannelResourceModel struct {
 
 // The types the API creates: the ones that need only their address or key. SMS, phone calls,
 // Telegram, push and Add to Slack are confirmed or connected in the app.
-var channelTypes = []string{"email", "slack", "teams", "discord", "google_chat", "mattermost", "pagerduty", "ntfy", "pushover", "webhook"}
+var channelTypes = []string{"email", "slack", "teams", "discord", "google_chat", "mattermost", "pagerduty", "incident_io", "ntfy", "pushover", "webhook"}
 
 func (r *alertChannelResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_alert_channel"
@@ -62,7 +62,7 @@ func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"name": schema.StringAttribute{Description: "Shown in the app, at most 60 characters.", Required: true, Validators: []validator.String{stringvalidator.LengthBetween(1, 60)}},
 			"config": schema.MapAttribute{
-				Description: "Where alerts go, by type. email: to (up to 10 addresses, separated by commas). slack, teams, discord, google_chat, mattermost: webhookUrl. pagerduty: routingKey. ntfy: topicUrl, and token for a protected topic. pushover: userKey and appToken. webhook: url. The API never returns these, so a change made in the app isn't seen as drift.",
+				Description: "Where alerts go, by type. email: to (up to 10 addresses, separated by commas). slack, teams, discord, google_chat, mattermost: webhookUrl. pagerduty: routingKey. incident_io: url and token of an HTTP alert source. ntfy: topicUrl, and token for a protected topic. pushover: userKey and appToken. webhook: url. The API never returns these, so a change made in the app isn't seen as drift.",
 				ElementType: types.StringType,
 				Required:    true,
 				Sensitive:   true,
@@ -70,7 +70,7 @@ func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 			"is_default":     schema.BoolAttribute{Description: "Attached to monitors created without channel_ids.", Optional: true, Computed: true, Default: booldefault.StaticBool(true)},
 			"enabled":        schema.BoolAttribute{Description: "false pauses the channel and drops the alerts waiting for it.", Optional: true, Computed: true, Default: booldefault.StaticBool(true)},
 			"delay_minutes":  schema.Int64Attribute{Description: "Escalation: how long an outage lasts before this channel is alerted (0, 5, 10, 15, 30 or 60).", Optional: true, Computed: true, Default: int64default.StaticInt64(0), Validators: []validator.Int64{int64validator.OneOf(0, 5, 10, 15, 30, 60)}},
-			"repeat_minutes": schema.Int64Attribute{Description: "Repeat until acknowledged: while an outage lasts and nobody has acknowledged the incident, send its alert again every this many minutes (0, 5, 10, 15, 30 or 60; 0 = never). Not for pagerduty. On SMS and phone channels every repeat uses credits.", Optional: true, Computed: true, Default: int64default.StaticInt64(0), Validators: []validator.Int64{int64validator.OneOf(0, 5, 10, 15, 30, 60)}},
+			"repeat_minutes": schema.Int64Attribute{Description: "Repeat until acknowledged: while an outage lasts and nobody has acknowledged the incident, send its alert again every this many minutes (0, 5, 10, 15, 30 or 60; 0 = never). Not for pagerduty or incident_io. On SMS and phone channels every repeat uses credits.", Optional: true, Computed: true, Default: int64default.StaticInt64(0), Validators: []validator.Int64{int64validator.OneOf(0, 5, 10, 15, 30, 60)}},
 			"repeat_limit":   schema.Int64Attribute{Description: "At most this many repeats per outage (1 to 10).", Optional: true, Computed: true, Default: int64default.StaticInt64(3), Validators: []validator.Int64{int64validator.Between(1, 10)}},
 			"hint":           schema.StringAttribute{Description: "A short, non-secret trace of the address, as the app shows it.", Computed: true},
 			"webhook_secret": schema.StringAttribute{
