@@ -71,6 +71,7 @@ Required:
 
 Optional:
 
+- `description` (String) A short line under the name on the page: what the component covers.
 - `group` (String) Components with the same group fold under it.
 
 ## Import

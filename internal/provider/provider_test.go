@@ -238,8 +238,10 @@ func (f *fakeAPI) serveStatusPages(w http.ResponseWriter, r *http.Request, parts
 				list := []any{}
 				for _, c := range v.([]any) {
 					item := c.(map[string]any)
-					if _, ok := item["group"]; !ok {
-						item["group"] = nil
+					for _, key := range []string{"group", "description"} {
+						if _, ok := item[key]; !ok {
+							item[key] = nil
+						}
 					}
 					list = append(list, item)
 				}
@@ -529,7 +531,7 @@ resource "uptimecheck_status_page" "acme" {
   title = "Acme status"
   %s
   components = [
-    { monitor_id = uptimecheck_monitor.shop.id, name = "Webshop", group = "Shop" },
+    { monitor_id = uptimecheck_monitor.shop.id, name = "Webshop", group = "Shop", description = "Cart and payment" },
     %s
   ]
 }
@@ -565,6 +567,8 @@ func TestAccStatusPage(t *testing.T) {
 					tfresource.TestCheckResourceAttr("uptimecheck_status_page.acme", "components.0.name", "Webshop"),
 					tfresource.TestCheckResourceAttr("uptimecheck_status_page.acme", "components.0.group", "Shop"),
 					tfresource.TestCheckNoResourceAttr("uptimecheck_status_page.acme", "components.1.group"),
+					tfresource.TestCheckResourceAttr("uptimecheck_status_page.acme", "components.0.description", "Cart and payment"),
+					tfresource.TestCheckNoResourceAttr("uptimecheck_status_page.acme", "components.1.description"),
 					tfresource.TestCheckNoResourceAttr("uptimecheck_status_page.acme", "announcement"),
 					tfresource.TestCheckResourceAttr("uptimecheck_status_page.bare", "published", "false"),
 					tfresource.TestCheckNoResourceAttr("uptimecheck_status_page.bare", "components.#"),

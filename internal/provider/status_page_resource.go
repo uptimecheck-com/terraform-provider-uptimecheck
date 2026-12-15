@@ -48,12 +48,13 @@ type statusPageResourceModel struct {
 }
 
 type statusPageComponentModel struct {
-	MonitorID types.String `tfsdk:"monitor_id"`
-	Name      types.String `tfsdk:"name"`
-	Group     types.String `tfsdk:"group"`
+	MonitorID   types.String `tfsdk:"monitor_id"`
+	Name        types.String `tfsdk:"name"`
+	Group       types.String `tfsdk:"group"`
+	Description types.String `tfsdk:"description"`
 }
 
-var statusPageComponentType = types.ObjectType{AttrTypes: map[string]attr.Type{"monitor_id": types.StringType, "name": types.StringType, "group": types.StringType}}
+var statusPageComponentType = types.ObjectType{AttrTypes: map[string]attr.Type{"monitor_id": types.StringType, "name": types.StringType, "group": types.StringType, "description": types.StringType}}
 
 func (r *statusPageResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_status_page"
@@ -88,9 +89,10 @@ func (r *statusPageResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				Description: "The monitors on the page, in the order visitors see them.",
 				Optional:    true,
 				NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
-					"monitor_id": schema.StringAttribute{Description: "The monitor shown (mon_…).", Required: true},
-					"name":       schema.StringAttribute{Description: "What visitors see.", Required: true, Validators: []validator.String{stringvalidator.LengthBetween(1, 80)}},
-					"group":      schema.StringAttribute{Description: "Components with the same group fold under it.", Optional: true},
+					"monitor_id":  schema.StringAttribute{Description: "The monitor shown (mon_…).", Required: true},
+					"name":        schema.StringAttribute{Description: "What visitors see.", Required: true, Validators: []validator.String{stringvalidator.LengthBetween(1, 80)}},
+					"group":       schema.StringAttribute{Description: "Components with the same group fold under it.", Optional: true},
+					"description": schema.StringAttribute{Description: "A short line under the name on the page: what the component covers.", Optional: true, Validators: []validator.String{stringvalidator.LengthAtMost(200)}},
 				}},
 			},
 		},
@@ -127,7 +129,7 @@ func (r *statusPageResource) input(ctx context.Context, plan statusPageResourceM
 		diags = plan.Components.ElementsAs(ctx, &items, false)
 	}
 	for _, c := range items {
-		in.Components = append(in.Components, client.StatusPageComponent{MonitorID: c.MonitorID.ValueString(), Name: c.Name.ValueString(), Group: optional(c.Group)})
+		in.Components = append(in.Components, client.StatusPageComponent{MonitorID: c.MonitorID.ValueString(), Name: c.Name.ValueString(), Group: optional(c.Group), Description: optional(c.Description)})
 	}
 	return in, diags
 }
@@ -162,7 +164,7 @@ func (m *statusPageResourceModel) set(ctx context.Context, p client.StatusPageDe
 	}
 	items := make([]statusPageComponentModel, 0, len(p.Components))
 	for _, c := range p.Components {
-		items = append(items, statusPageComponentModel{MonitorID: types.StringValue(c.MonitorID), Name: types.StringValue(c.Name), Group: stringOrNull(c.Group)})
+		items = append(items, statusPageComponentModel{MonitorID: types.StringValue(c.MonitorID), Name: types.StringValue(c.Name), Group: stringOrNull(c.Group), Description: stringOrNull(c.Description)})
 	}
 	list, diags := types.ListValueFrom(ctx, statusPageComponentType, items)
 	m.Components = list

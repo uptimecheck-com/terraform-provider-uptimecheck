@@ -197,6 +197,8 @@ type StatusPageComponent struct {
 	MonitorID string  `json:"monitorId"`
 	Name      string  `json:"name"`
 	Group     *string `json:"group"`
+	// Description is a short line under the name on the page.
+	Description *string `json:"description"`
 }
 
 // StatusPageDetail is one status page with its look and its components (GET /status-pages/{id}).
