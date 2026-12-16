@@ -27,3 +27,21 @@ func TestManagedConfigKeepsOnlyTheUsersKeys(t *testing.T) {
 		t.Fatal("arrays must be refused")
 	}
 }
+
+func TestManagedConfigKeepsSecretHeaders(t *testing.T) {
+	// The API masks secret headers: a saved one comes back empty with saved: true.
+	server := json.RawMessage(`{"headers":[{"name":"Authorization","value":"","saved":true},{"name":"Accept","value":"*/*"}]}`)
+	user := `{"headers":[{"name":"Authorization","value":"Bearer abc"},{"name":"Accept","value":"*/*"}]}`
+	got, err := managedConfig(user, server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != user {
+		t.Fatalf("a saved secret must not show as drift: got %s", got)
+	}
+	// A plain header changed on the server is still drift.
+	changed := json.RawMessage(`{"headers":[{"name":"Authorization","value":"","saved":true},{"name":"Accept","value":"text/html"}]}`)
+	if got, _ := managedConfig(user, changed); got == user {
+		t.Fatal("a changed plain header must show as drift")
+	}
+}
