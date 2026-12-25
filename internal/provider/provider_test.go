@@ -44,8 +44,8 @@ func TestSchemasAreValid(t *testing.T) {
 	}
 }
 
-// fakeAPI behaves like /api/v1 for monitors: it fills in config defaults and merges PATCH
-// config one level deep, as the real API does.
+// fakeAPI behaves like /api/v1 for monitors: it fills in config defaults, merges PATCH config one
+// level deep and normalises what it is sent (normaliseMonitor), as the real API does.
 type fakeAPI struct {
 	mu       sync.Mutex
 	monitors map[string]map[string]any
@@ -186,6 +186,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			m["target"] = nil
 			m["heartbeatUrl"] = "https://platform.test/api/hb/secret-token"
 		}
+		f.normaliseMonitor(m)
 		f.monitors[id] = m
 		reply(201, m)
 	case len(parts) >= 2 && parts[0] == "monitors":
@@ -210,6 +211,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					m[k] = v
 				}
 			}
+			f.normaliseMonitor(m)
 		case r.Method == "DELETE":
 			delete(f.monitors, parts[1])
 			reply(200, map[string]any{"id": parts[1], "deleted": true})
@@ -238,8 +240,9 @@ func (f *fakeAPI) serveStatusPages(w http.ResponseWriter, r *http.Request, parts
 				list := []any{}
 				for _, c := range v.([]any) {
 					item := c.(map[string]any)
-					for _, key := range []string{"group", "description"} {
-						if _, ok := item[key]; !ok {
+					for _, key := range []string{"name", "group", "description"} {
+						item[key] = trimmed(item[key])
+						if item[key] == "" {
 							item[key] = nil
 						}
 					}
@@ -248,7 +251,11 @@ func (f *fakeAPI) serveStatusPages(w http.ResponseWriter, r *http.Request, parts
 				t["componentList"] = list
 				t["components"] = float64(len(list))
 			} else {
-				t[k] = v
+				// Every text is trimmed, and an empty announcement or address is none at all.
+				t[k] = trimmed(v)
+				if t[k] == "" && k != "description" {
+					t[k] = nil
+				}
 			}
 		}
 	}
@@ -340,7 +347,8 @@ func TestAccMonitor(t *testing.T) {
 					tfresource.TestCheckResourceAttr("uptimecheck_monitor.shop", "status", "paused"),
 				),
 			},
-			{ResourceName: "uptimecheck_monitor.shop", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"config"}},
+			// An import has only the API's form of the address (https://shop.example.com/).
+			{ResourceName: "uptimecheck_monitor.shop", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"config", "target"}},
 			{
 				// Someone changes a managed key in the app: the plan wants it back.
 				PreConfig: func() {

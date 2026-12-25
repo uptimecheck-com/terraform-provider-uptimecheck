@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -71,7 +70,7 @@ func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Optional:    true,
 			},
 			"port":             schema.Int64Attribute{Description: "tcp, mail and udp only.", Optional: true},
-			"interval_seconds": schema.Int64Attribute{Description: "How often to check (60–3600, or 30 on a plan that allows it; default 300), or how often a cron job runs. Follows from the type for domain, server, vendor and crawl, and from config.schedule for cron schedules.", Optional: true, Computed: true, PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()}},
+			"interval_seconds": schema.Int64Attribute{Description: "How often to check (60–3600, or 30 on a plan that allows it; default 300), or how often a cron job runs. Follows from the type for domain, server, vendor and crawl, and from config.schedule for cron schedules.", Optional: true, Computed: true, PlanModifiers: []planmodifier.Int64{keepInterval{}}},
 			"regions": schema.SetAttribute{
 				Description:   "Check locations (e.g. eu-north); empty = all online.",
 				ElementType:   types.StringType,
@@ -89,7 +88,7 @@ func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"config": schema.StringAttribute{
 				CustomType:  jsontypes.NormalizedType{},
-				Description: "Type-specific settings as JSON, e.g. jsonencode({ expectedStatus = \"200-299\", keyword = { value = \"Add to cart\", mode = \"contains\" } }). Only the keys you write are managed; the rest keep the app's defaults. See the API docs for every key.",
+				Description: "Type-specific settings as JSON, e.g. jsonencode({ expectedStatus = \"200-299\", keyword = { value = \"Add to cart\", mode = \"contains\" } }). Only the keys you write are managed, also inside lists and nested objects; the rest keep the app's defaults. See the API docs for every key.",
 				Optional:    true,
 			},
 			"paused":        schema.BoolAttribute{Description: "Paused monitors aren't checked and don't alert.", Optional: true, Computed: true, Default: booldefault.StaticBool(false)},
@@ -165,13 +164,63 @@ func (r *monitorResource) input(ctx context.Context, plan, prior monitorModel) (
 	return in, nil
 }
 
-// apply copies the API's answer into the model; `config` keeps only the keys the user manages.
-func apply(ctx context.Context, m *client.Monitor, model *monitorModel) error {
+// keepInterval plans the interval in the state when none is written, except for a cron job whose schedule
+// changes: its interval follows from the schedule, so only the API knows it.
+type keepInterval struct{}
+
+func (keepInterval) Description(context.Context) string {
+	return "Keeps the interval unless a cron job's schedule changes."
+}
+
+func (k keepInterval) MarkdownDescription(ctx context.Context) string { return k.Description(ctx) }
+
+func (keepInterval) PlanModifyInt64(ctx context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	if req.StateValue.IsNull() || !req.PlanValue.IsUnknown() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	var kind types.String
+	var before, after jsontypes.Normalized
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("type"), &kind)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("config"), &before)...)
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("config"), &after)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if kind.ValueString() == "heartbeat" && (after.IsUnknown() || schedule(before) != schedule(after)) {
+		return
+	}
+	resp.PlanValue = req.StateValue
+}
+
+// schedule is a config's cron schedule in a comparable form; "" when it has none.
+func schedule(config jsontypes.Normalized) string {
+	c, err := decodeObject(json.RawMessage(config.ValueString()))
+	if err != nil || c["schedule"] == nil {
+		return ""
+	}
+	b, _ := json.Marshal(c["schedule"])
+	return string(b)
+}
+
+// monitorAnswer is what is remembered of the API's answer: the values it may have rewritten.
+type monitorAnswer struct {
+	Name   *string         `json:"name"`
+	Target *string         `json:"target"`
+	Config json.RawMessage `json:"config,omitempty"`
+}
+
+func answerOf(m *client.Monitor) monitorAnswer {
+	return monitorAnswer{Name: &m.Name, Target: m.Target, Config: m.Config}
+}
+
+// apply copies the API's answer into the model, keeping values as written while they still are what the
+// API made of them (`last`, see written.go); `config` keeps only the keys the user manages.
+func apply(ctx context.Context, m *client.Monitor, model *monitorModel, last monitorAnswer) error {
 	model.ID = types.StringValue(m.ID)
 	model.Type = types.StringValue(m.Type)
-	model.Name = types.StringValue(m.Name)
+	model.Name = asWritten(model.Name, &m.Name, last.Name)
 	if m.Type != "heartbeat" && m.Type != "server" && m.Target != nil {
-		model.Target = types.StringValue(*m.Target)
+		model.Target = asWritten(model.Target, m.Target, last.Target)
 	}
 	if m.Port != nil {
 		model.Port = types.Int64Value(*m.Port)
@@ -194,7 +243,7 @@ func apply(ctx context.Context, m *client.Monitor, model *monitorModel) error {
 		return fmt.Errorf("channel_ids: %v", diags)
 	}
 	if !model.Config.IsNull() && !model.Config.IsUnknown() {
-		managed, err := managedConfig(model.Config.ValueString(), m.Config)
+		managed, err := managedConfig(model.Config.ValueString(), m.Config, last.Config)
 		if err != nil {
 			return err
 		}
@@ -253,11 +302,12 @@ func (r *monitorResource) Create(ctx context.Context, req resource.CreateRequest
 			m = *paused
 		}
 	}
-	if err := apply(ctx, &m, &plan); err != nil {
+	if err := apply(ctx, &m, &plan, answerOf(&m)); err != nil {
 		resp.Diagnostics.AddError("Unexpected answer", err.Error())
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, answerOf(&m))...)
 }
 
 func (r *monitorResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -275,11 +325,14 @@ func (r *monitorResource) Read(ctx context.Context, req resource.ReadRequest, re
 		resp.Diagnostics.AddError("Couldn't read the monitor", err.Error())
 		return
 	}
-	if err := apply(ctx, &m, &state); err != nil {
+	var last monitorAnswer
+	resp.Diagnostics.Append(lastAnswer(ctx, req.Private, &last)...)
+	if err := apply(ctx, &m, &state, last); err != nil {
 		resp.Diagnostics.AddError("Unexpected answer", err.Error())
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, answerOf(&m))...)
 }
 
 func (r *monitorResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -310,11 +363,12 @@ func (r *monitorResource) Update(ctx context.Context, req resource.UpdateRequest
 		m = *paused
 	}
 	plan.ID = state.ID
-	if err := apply(ctx, &m, &plan); err != nil {
+	if err := apply(ctx, &m, &plan, answerOf(&m)); err != nil {
 		resp.Diagnostics.AddError("Unexpected answer", err.Error())
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, answerOf(&m))...)
 }
 
 func (r *monitorResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

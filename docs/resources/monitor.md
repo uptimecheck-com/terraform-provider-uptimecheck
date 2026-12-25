@@ -54,7 +54,7 @@ output "backup_ping_url" {
 ### Optional
 
 - `channel_ids` (Set of String) Alert channels that get its alerts (see the uptimecheck_alert_channels data source).
-- `config` (String) Type-specific settings as JSON, e.g. jsonencode({ expectedStatus = "200-299", keyword = { value = "Add to cart", mode = "contains" } }). Only the keys you write are managed; the rest keep the app's defaults. See the API docs for every key.
+- `config` (String) Type-specific settings as JSON, e.g. jsonencode({ expectedStatus = "200-299", keyword = { value = "Add to cart", mode = "contains" } }). Only the keys you write are managed, also inside lists and nested objects; the rest keep the app's defaults. See the API docs for every key.
 - `interval_seconds` (Number) How often to check (60–3600, or 30 on a plan that allows it; default 300), or how often a cron job runs. Follows from the type for domain, server, vendor and crawl, and from config.schedule for cron schedules.
 - `paused` (Boolean) Paused monitors aren't checked and don't alert.
 - `port` (Number) tcp, mail and udp only.

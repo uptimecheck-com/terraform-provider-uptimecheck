@@ -141,19 +141,24 @@ func stringOrNull(v *string) types.String {
 	return types.StringValue(*v)
 }
 
-// set copies what the API returns. A page without components keeps a configuration that left them out as null.
-func (m *statusPageResourceModel) set(ctx context.Context, p client.StatusPageDetail) diag.Diagnostics {
+// set copies what the API returns, keeping texts as written while they still are what the API made of them
+// (`last`, empty when unknown; see written.go). A page without components keeps a configuration that left
+// them out as null.
+func (m *statusPageResourceModel) set(ctx context.Context, p client.StatusPageDetail, last client.StatusPageDetail) diag.Diagnostics {
 	m.ID = types.StringValue(p.ID)
-	m.Title = types.StringValue(p.Title)
-	m.Description = types.StringValue(p.Description)
-	m.Slug = types.StringValue(p.Slug)
+	m.Title = asWritten(m.Title, &p.Title, &last.Title)
+	m.Description = asWritten(m.Description, &p.Description, &last.Description)
+	if m.Description.IsNull() {
+		m.Description = types.StringValue("")
+	}
+	m.Slug = asWritten(m.Slug, &p.Slug, &last.Slug)
 	m.URL = types.StringValue(p.URL)
-	m.LogoURL = stringOrNull(p.LogoURL)
-	m.WebsiteURL = stringOrNull(p.WebsiteURL)
+	m.LogoURL = asWritten(m.LogoURL, p.LogoURL, last.LogoURL)
+	m.WebsiteURL = asWritten(m.WebsiteURL, p.WebsiteURL, last.WebsiteURL)
 	m.AccentColor = types.StringValue(p.AccentColor)
 	m.Theme = types.StringValue(p.Theme)
 	m.Language = types.StringValue(p.Language)
-	m.Announcement = stringOrNull(p.Announcement)
+	m.Announcement = asWritten(m.Announcement, p.Announcement, last.Announcement)
 	m.Published = types.BoolValue(p.Published)
 	m.Noindex = types.BoolValue(p.Noindex)
 	m.ShowBranding = types.BoolValue(p.ShowBranding)
@@ -162,9 +167,25 @@ func (m *statusPageResourceModel) set(ctx context.Context, p client.StatusPageDe
 	if len(p.Components) == 0 && m.Components.IsNull() {
 		return nil
 	}
+	// A monitor is on a page once, so its component is found by it even when the order changed.
+	var written []statusPageComponentModel
+	if !m.Components.IsNull() && !m.Components.IsUnknown() {
+		if diags := m.Components.ElementsAs(ctx, &written, false); diags.HasError() {
+			return diags
+		}
+	}
+	mine := map[string]statusPageComponentModel{}
+	for _, c := range written {
+		mine[c.MonitorID.ValueString()] = c
+	}
+	before := map[string]client.StatusPageComponent{}
+	for _, c := range last.Components {
+		before[c.MonitorID] = c
+	}
 	items := make([]statusPageComponentModel, 0, len(p.Components))
 	for _, c := range p.Components {
-		items = append(items, statusPageComponentModel{MonitorID: types.StringValue(c.MonitorID), Name: types.StringValue(c.Name), Group: stringOrNull(c.Group), Description: stringOrNull(c.Description)})
+		w, l := mine[c.MonitorID], before[c.MonitorID]
+		items = append(items, statusPageComponentModel{MonitorID: types.StringValue(c.MonitorID), Name: asWritten(w.Name, &c.Name, &l.Name), Group: asWritten(w.Group, c.Group, l.Group), Description: asWritten(w.Description, c.Description, l.Description)})
 	}
 	list, diags := types.ListValueFrom(ctx, statusPageComponentType, items)
 	m.Components = list
@@ -187,8 +208,9 @@ func (r *statusPageResource) Create(ctx context.Context, req resource.CreateRequ
 		resp.Diagnostics.AddError("Couldn't create the status page", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(plan.set(ctx, p)...)
+	resp.Diagnostics.Append(plan.set(ctx, p, p)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, p)...)
 }
 
 func (r *statusPageResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -206,8 +228,11 @@ func (r *statusPageResource) Read(ctx context.Context, req resource.ReadRequest,
 		resp.Diagnostics.AddError("Couldn't read the status page", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(state.set(ctx, p)...)
+	var last client.StatusPageDetail
+	resp.Diagnostics.Append(lastAnswer(ctx, req.Private, &last)...)
+	resp.Diagnostics.Append(state.set(ctx, p, last)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, p)...)
 }
 
 func (r *statusPageResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -231,8 +256,9 @@ func (r *statusPageResource) Update(ctx context.Context, req resource.UpdateRequ
 		resp.Diagnostics.AddError("Couldn't update the status page", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(plan.set(ctx, p)...)
+	resp.Diagnostics.Append(plan.set(ctx, p, p)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, p)...)
 }
 
 func (r *statusPageResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
