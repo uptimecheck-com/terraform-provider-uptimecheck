@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-26)
 
 Fixes "Provider produced inconsistent result after apply" for values the API stores in its own form. The state now
 keeps them as you wrote them, and a change made in the app still shows up in the plan.
