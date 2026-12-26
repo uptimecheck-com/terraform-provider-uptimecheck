@@ -450,6 +450,38 @@ resource "uptimecheck_status_page" "acme" {
 	})
 }
 
+// The API trims the names of projects and alert channels; the state keeps them as written.
+func TestAccNamesOfProjectsAndChannels(t *testing.T) {
+	api := startFake(t)
+	named := func(name string) string {
+		return fmt.Sprintf(`
+resource "uptimecheck_project" "p" { name = "P%s" }
+resource "uptimecheck_alert_channel" "c" {
+  type   = "email"
+  name   = "C%s"
+  config = { to = "ops@example.com" }
+}
+`, name, name)
+	}
+	tfresource.Test(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []tfresource.TestStep{
+			{Config: named(`\n`), Check: tfresource.ComposeAggregateTestCheckFunc(
+				tfresource.TestCheckResourceAttr("uptimecheck_project.p", "name", "P\n"),
+				tfresource.TestCheckResourceAttr("uptimecheck_alert_channel.c", "name", "C\n"),
+			)},
+			{Config: named(" two "), Check: tfresource.TestCheckResourceAttr("uptimecheck_project.p", "name", "P two ")},
+			// A name changed in the app is still drift.
+			{
+				PreConfig:          func() { api.change(t, "C two", func(c map[string]any) { c["name"] = "Changed" }) },
+				Config:             named(" two "),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
 func TestAsWritten(t *testing.T) {
 	text := func(s string) *string { return &s }
 	for _, c := range []struct {

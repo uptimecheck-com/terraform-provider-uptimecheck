@@ -67,7 +67,7 @@ func (f *fakeAPI) serveThings(w http.ResponseWriter, r *http.Request, parts []st
 		var t map[string]any
 		if channel {
 			id := fmt.Sprintf("ach_%d", f.next)
-			t = map[string]any{"id": id, "type": body["type"], "name": body["name"], "hint": "…hint", "isDefault": true, "enabled": true, "verified": true, "delayMinutes": 0.0, "repeatMinutes": 0.0, "repeatLimit": 3.0}
+			t = map[string]any{"id": id, "type": body["type"], "name": trimmed(body["name"]), "hint": "…hint", "isDefault": true, "enabled": true, "verified": true, "delayMinutes": 0.0, "repeatMinutes": 0.0, "repeatLimit": 3.0}
 			for _, k := range []string{"isDefault", "delayMinutes", "repeatMinutes", "repeatLimit"} {
 				if v, ok := body[k]; ok {
 					t[k] = v
@@ -86,7 +86,7 @@ func (f *fakeAPI) serveThings(w http.ResponseWriter, r *http.Request, parts []st
 			}
 		} else {
 			id := fmt.Sprintf("prj_%d", f.next)
-			t = map[string]any{"id": id, "name": body["name"], "color": "#1F5CFF"}
+			t = map[string]any{"id": id, "name": trimmed(body["name"]), "color": "#1F5CFF"}
 			if v, ok := body["color"]; ok {
 				t["color"] = v
 			}
@@ -108,6 +108,8 @@ func (f *fakeAPI) serveThings(w http.ResponseWriter, r *http.Request, parts []st
 				for ck, cv := range v.(map[string]any) {
 					f.secrets[parts[1]][ck] = cv
 				}
+			} else if k == "name" {
+				t[k] = trimmed(v)
 			} else {
 				t[k] = v
 			}

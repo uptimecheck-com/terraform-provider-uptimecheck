@@ -101,10 +101,10 @@ func channelConfig(ctx context.Context, m types.Map) (map[string]string, error) 
 }
 
 // set copies what the API returns. Config stays as written: the API never returns it.
-func (m *alertChannelResourceModel) set(c client.AlertChannel) {
+func (m *alertChannelResourceModel) set(c client.AlertChannel, last namedAnswer) {
 	m.ID = types.StringValue(c.ID)
 	m.Type = types.StringValue(c.Type)
-	m.Name = types.StringValue(c.Name)
+	m.Name = asWritten(m.Name, &c.Name, last.Name)
 	m.IsDefault = types.BoolValue(c.IsDefault)
 	m.Enabled = types.BoolValue(c.Enabled)
 	m.DelayMinutes = types.Int64Value(c.DelayMinutes)
@@ -139,13 +139,14 @@ func (r *alertChannelResource) Create(ctx context.Context, req resource.CreateRe
 			resp.Diagnostics.AddError("Created the alert channel but couldn't pause it", err.Error())
 		}
 	}
-	plan.set(c)
+	plan.set(c, namedAnswer{Name: &c.Name})
 	if secret != nil {
 		plan.WebhookSecret = types.StringValue(*secret)
 	} else {
 		plan.WebhookSecret = types.StringNull()
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, namedAnswer{Name: &c.Name})...)
 }
 
 func (r *alertChannelResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -163,8 +164,11 @@ func (r *alertChannelResource) Read(ctx context.Context, req resource.ReadReques
 		resp.Diagnostics.AddError("Couldn't read the alert channel", err.Error())
 		return
 	}
-	state.set(c)
+	var last namedAnswer
+	resp.Diagnostics.Append(lastAnswer(ctx, req.Private, &last)...)
+	state.set(c, last)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, namedAnswer{Name: &c.Name})...)
 }
 
 func (r *alertChannelResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -191,9 +195,10 @@ func (r *alertChannelResource) Update(ctx context.Context, req resource.UpdateRe
 		resp.Diagnostics.AddError("Couldn't update the alert channel", err.Error())
 		return
 	}
-	plan.set(c)
+	plan.set(c, namedAnswer{Name: &c.Name})
 	plan.WebhookSecret = state.WebhookSecret
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, namedAnswer{Name: &c.Name})...)
 }
 
 func (r *alertChannelResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

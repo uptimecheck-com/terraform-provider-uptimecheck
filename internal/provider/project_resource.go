@@ -56,9 +56,9 @@ func (r *projectResource) Configure(_ context.Context, req resource.ConfigureReq
 	}
 }
 
-func (m *projectResourceModel) set(p client.Project) {
+func (m *projectResourceModel) set(p client.Project, last namedAnswer) {
 	m.ID = types.StringValue(p.ID)
-	m.Name = types.StringValue(p.Name)
+	m.Name = asWritten(m.Name, &p.Name, last.Name)
 	m.Color = types.StringValue(p.Color)
 }
 
@@ -73,8 +73,9 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		resp.Diagnostics.AddError("Couldn't create the project", err.Error())
 		return
 	}
-	plan.set(p)
+	plan.set(p, namedAnswer{Name: &p.Name})
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, namedAnswer{Name: &p.Name})...)
 }
 
 func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -92,8 +93,11 @@ func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, re
 		resp.Diagnostics.AddError("Couldn't read the project", err.Error())
 		return
 	}
-	state.set(p)
+	var last namedAnswer
+	resp.Diagnostics.Append(lastAnswer(ctx, req.Private, &last)...)
+	state.set(p, last)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, namedAnswer{Name: &p.Name})...)
 }
 
 func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -108,8 +112,9 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 		resp.Diagnostics.AddError("Couldn't update the project", err.Error())
 		return
 	}
-	plan.set(p)
+	plan.set(p, namedAnswer{Name: &p.Name})
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	resp.Diagnostics.Append(rememberAnswer(ctx, resp.Private, namedAnswer{Name: &p.Name})...)
 }
 
 func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

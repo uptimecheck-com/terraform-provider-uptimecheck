@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `uptimecheck_project` and `uptimecheck_alert_channel`: a `name` with spaces or a newline around it no longer gives
+  "Provider produced inconsistent result after apply".
+
 ## 0.2.2 (2026-12-26)
 
 Fixes "Provider produced inconsistent result after apply" for values the API stores in its own form. The state now

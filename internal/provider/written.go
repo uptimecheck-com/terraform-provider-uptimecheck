@@ -25,6 +25,11 @@ type privateWriter interface {
 	SetKey(ctx context.Context, key string, value []byte) diag.Diagnostics
 }
 
+// namedAnswer is what is remembered of a project or alert channel: the API trims its name.
+type namedAnswer struct {
+	Name *string `json:"name"`
+}
+
 // lastAnswer reads the remembered answer. It stays empty for an imported resource and for state written
 // by versions before 0.2.2, where the state holds the API's own values.
 func lastAnswer(ctx context.Context, private privateReader, into any) diag.Diagnostics {
